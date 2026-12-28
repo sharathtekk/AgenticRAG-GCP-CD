@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: ollama
+  ports:
+    - port: 11434
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ollama
+spec:
+  serviceName: ollama
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ollama
+  template:
+    metadata:
+      labels:
+        {{- include "data.labels" (dict "name" "ollama") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      {{- include "data.batchPool" . | nindent 6 }}
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, runAsNonRoot: true, fsGroup: 1000 }
+      initContainers:
+        # Models already on the volume are not pulled again, so restarts work without the registry
+        - name: pull-models
+          image: {{ .Values.ollama.image }}
+          command:
+            - bash
+            - -ec
+            - |
+              ollama serve >/tmp/serve.log 2>&1 &
+              until ollama list >/dev/null 2>&1; do sleep 1; done
+              for model in "$@"; do
+                ollama show "$model" >/dev/null 2>&1 || ollama pull "$model"
+              done
+            - pull-models
+            {{- range .Values.ollama.models }}
+            - {{ . | quote }}
+            {{- end }}
+          env: &env
+            - name: HOME
+              value: /models
+            - name: OLLAMA_MODELS
+              value: /models
+            - name: OLLAMA_KEEP_ALIVE
+              value: "-1" # loading the model takes longer than keeping it in memory costs
+          securityContext:
+            {{- include "data.container" . | nindent 12 }}
+          volumeMounts: &mounts
+            - name: data
+              mountPath: /models
+      containers:
+        - name: ollama
+          image: {{ .Values.ollama.image }}
+          env: *env
+          ports:
+            - containerPort: 11434
+          readinessProbe:
+            httpGet: { path: /api/version, port: 11434 }
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/version, port: 11434 }
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.ollama.resources | nindent 12 }}
+          securityContext:
+            {{- include "data.container" . | nindent 12 }}
+          volumeMounts: *mounts
+  volumeClaimTemplates:
+    {{- include "data.claim" (dict "root" . "size" .Values.ollama.storage) | nindent 4 }}

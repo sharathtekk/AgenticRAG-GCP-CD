@@ -1,0 +1,12 @@
+# Terraform (state and variable files can hold private values)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+backend.hcl
+
+# Local secrets and database dumps
+.env
+*.dump

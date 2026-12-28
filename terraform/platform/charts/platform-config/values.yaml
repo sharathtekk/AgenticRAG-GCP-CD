@@ -1,0 +1,6 @@
+projectId: ""
+appNamespace: arxiv
+harness:
+  enabled: false
+  delegateName: gke-arxiv
+  namespace: harness-delegate

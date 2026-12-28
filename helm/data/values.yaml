@@ -1,0 +1,41 @@
+# ClusterSecretStore created by terraform/platform
+secretStore: gcp
+storageClass: balanced-retain
+
+# Node pools from terraform/infra. The batch pool is Spot and tainted.
+mainPool: main
+batchPool: batch
+
+postgres:
+  image: postgres:16-alpine
+  storage: 10Gi
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1Gi }
+
+redis:
+  image: redis:7-alpine
+  storage: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 320Mi }
+    limits: { memory: 512Mi }
+
+opensearch:
+  image: opensearchproject/opensearch:2.19.0
+  storage: 10Gi
+  heap: 512m
+  resources:
+    requests: { cpu: 500m, memory: 1536Mi }
+    limits: { memory: 2Gi }
+
+ollama:
+  image: ollama/ollama:0.11.2
+  storage: 10Gi
+  models: ["llama3.2:1b"] # keep in step with models in the app chart
+  resources:
+    requests: { cpu: 1500m, memory: 3Gi }
+    limits: { memory: 4Gi }
+
+backup:
+  bucket: "" # <project_id>-backups. Backups are off while this is empty.
+  schedule: "0 3 * * *" # UTC

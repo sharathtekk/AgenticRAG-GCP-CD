@@ -1,0 +1,144 @@
+{{- define "app.airflowContainer" }}
+image: {{ include "app.image" (dict "root" . "name" "airflow") }}
+envFrom:
+  - configMapRef: { name: app-config }
+  - configMapRef: { name: airflow-config }
+  - secretRef: { name: app }
+  - secretRef: { name: airflow }
+securityContext:
+  {{- include "app.container" . | nindent 2 }}
+volumeMounts:
+  - name: logs
+    mountPath: /opt/airflow/logs
+  - name: pdfs
+    mountPath: /pdfs
+{{- end }}
+# Name must match the bucket grant in terraform/infra/iam.tf
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: airflow
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airflow-config
+data:
+  PYTHONPATH: /opt/airflow
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+  AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+  AIRFLOW__WEBSERVER__WORKERS: "2"
+  ARXIV__PDF_CACHE_DIR: /pdfs
+  OMP_NUM_THREADS: "2"
+---
+# Reached with kubectl port-forward only. No NetworkPolicy allows other traffic in.
+apiVersion: v1
+kind: Service
+metadata:
+  name: airflow
+spec:
+  selector:
+    app.kubernetes.io/name: airflow
+  ports:
+    - port: 8080
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: airflow-logs
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ .Values.storageClass }}
+  resources:
+    requests:
+      storage: {{ .Values.airflow.logStorage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one scheduler, one log volume
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: airflow
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+        {{- if .Values.airflow.pdfBucket }}
+        gke-gcsfuse/volumes: "true"
+        {{- end }}
+      labels:
+        {{- include "app.labels" (dict "name" "airflow") | nindent 8 }}
+    spec:
+      serviceAccountName: airflow
+      enableServiceLinks: false
+      nodeSelector:
+        pool: {{ .Values.batchPool }}
+      tolerations:
+        - key: pool
+          operator: Equal
+          value: {{ .Values.batchPool }}
+          effect: NoSchedule
+      securityContext: { runAsUser: 50000, runAsGroup: 50000, runAsNonRoot: true, fsGroup: 50000 }
+      initContainers:
+        - name: migrate
+          {{- include "app.airflowContainer" . | nindent 10 }}
+          command:
+            - bash
+            - -ec
+            - |
+              airflow db migrate
+              airflow users create --username admin --firstname Admin --lastname User --role Admin \
+                --email admin@example.com --password "$ADMIN_PASSWORD"
+              # Applies a changed password when the user already exists
+              airflow users reset-password --username admin --password "$ADMIN_PASSWORD"
+      containers:
+        - name: webserver
+          {{- include "app.airflowContainer" . | nindent 10 }}
+          command: [airflow, webserver, --port, "8080"]
+          ports:
+            - containerPort: 8080
+          startupProbe:
+            httpGet: { path: /health, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.airflow.webserver.resources | nindent 12 }}
+        - name: scheduler
+          {{- include "app.airflowContainer" . | nindent 10 }}
+          command: [airflow, scheduler]
+          livenessProbe:
+            exec:
+              command: [sh, -c, "airflow jobs check --job-type SchedulerJob --local"]
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            timeoutSeconds: 45
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.airflow.scheduler.resources | nindent 12 }}
+      volumes:
+        - name: logs
+          persistentVolumeClaim:
+            claimName: airflow-logs
+        - name: pdfs
+          {{- if .Values.airflow.pdfBucket }}
+          csi:
+            driver: gcsfuse.csi.storage.gke.io
+            volumeAttributes:
+              bucketName: {{ .Values.airflow.pdfBucket }}
+              mountOptions: "implicit-dirs,uid=50000,gid=50000"
+          {{- else }}
+          emptyDir: {}
+          {{- end }}

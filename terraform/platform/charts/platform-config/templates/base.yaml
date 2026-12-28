@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.appNamespace }}
+  annotations:
+    helm.sh/resource-policy: keep # deleting the namespace would delete the database volume claims
+---
+# Disks survive deletion of the claim. Remove them by hand at teardown.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: balanced-retain
+provisioner: pd.csi.storage.gke.io
+parameters:
+  type: pd-balanced
+reclaimPolicy: Retain
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+---
+# No auth block: the operator uses its own Workload Identity
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: gcp
+spec:
+  conditions:
+    - namespaces:
+        - {{ .Values.appNamespace }}
+        - {{ .Values.harness.namespace }}
+  provider:
+    gcpsm:
+      projectID: {{ required "projectId is required" .Values.projectId }}

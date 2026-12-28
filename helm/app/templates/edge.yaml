@@ -1,0 +1,91 @@
+{{- if .Values.edge.enabled }}
+{{- $domain := required "edge.domain is required" .Values.edge.domain }}
+{{- $clientId := required "edge.iapClientId is required: the edge is never deployed without sign-in" .Values.edge.iapClientId }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: iap
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: {{ .Values.secretStore }}
+  target:
+    name: iap
+  data:
+    - secretKey: key
+      remoteRef: { key: iap-client-secret }
+---
+# Address and certificate map are created by terraform/infra/edge.tf
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  annotations:
+    networking.gke.io/certmap: arxiv
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  addresses:
+    - type: NamedAddress
+      value: arxiv-gateway
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+{{- range $name, $svc := dict
+  "api" (dict "host" "api" "port" 8000 "health" "/api/v1/live")
+  "gradio" (dict "host" "app" "port" 7861 "health" "/") }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}
+spec:
+  parentRefs:
+    - name: public
+  hostnames: ["{{ $svc.host }}.{{ $domain }}"]
+  rules:
+    - backendRefs:
+        - name: {{ $name }}
+          port: {{ $svc.port }}
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  default:
+    timeoutSec: 600 # the 30 second default cuts off slow CPU answers
+    iap:
+      enabled: true
+      clientID: {{ $clientId }}
+      oauth2ClientSecret:
+        name: iap
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ $name }}
+---
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  default:
+    checkIntervalSec: 15
+    timeoutSec: 10
+    config:
+      type: HTTP
+      httpHealthCheck:
+        portSpecification: USE_FIXED_PORT
+        port: {{ $svc.port }}
+        requestPath: {{ $svc.health }}
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ $name }}
+{{- end }}
+{{- end }}

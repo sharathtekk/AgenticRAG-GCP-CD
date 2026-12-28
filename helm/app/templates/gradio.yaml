@@ -1,0 +1,64 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gradio
+spec:
+  selector:
+    app.kubernetes.io/name: gradio
+  ports:
+    - port: 7861
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gradio
+spec:
+  replicas: 1 # Gradio keeps its request queue in memory
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gradio
+  template:
+    metadata:
+      labels:
+        {{- include "app.labels" (dict "name" "gradio") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      nodeSelector:
+        pool: {{ .Values.mainPool }}
+      securityContext: { runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true }
+      containers:
+        - name: gradio
+          image: {{ include "app.image" (dict "root" . "name" "api") }}
+          command: [python, -m, src.gradio_app]
+          env:
+            - name: HOME
+              value: /tmp
+            - name: API_BASE_URL
+              value: http://api:8000/api/v1
+            - name: GRADIO_MODELS
+              value: {{ join "," .Values.models | quote }}
+            - name: GRADIO_ANALYTICS_ENABLED
+              value: "False"
+          ports:
+            - containerPort: 7861
+          startupProbe:
+            httpGet: { path: /, port: 7861 }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /, port: 7861 }
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 7861 }
+          resources:
+            {{- toYaml .Values.gradio.resources | nindent 12 }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            {{- include "app.container" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

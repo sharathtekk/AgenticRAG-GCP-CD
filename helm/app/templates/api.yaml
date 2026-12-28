@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector:
+    app.kubernetes.io/name: api
+  ports:
+    - port: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  # Keep one replica and Recreate: the Telegram bot, when enabled, polls inside this process
+  # and Telegram rejects two pollers on one token.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+      labels:
+        {{- include "app.labels" (dict "name" "api") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      nodeSelector:
+        pool: {{ .Values.mainPool }}
+      securityContext: { runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true }
+      containers:
+        - name: api
+          image: {{ include "app.image" (dict "root" . "name" "api") }}
+          env:
+            - name: HOME
+              value: /tmp
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: app }
+          ports:
+            - containerPort: 8000
+          # /health calls every dependency, so it is not used for probes
+          startupProbe:
+            httpGet: { path: /api/v1/live, port: 8000 }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/v1/live, port: 8000 }
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/v1/live, port: 8000 }
+            timeoutSeconds: 10
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            {{- include "app.container" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: arxiv-app
+description: arXiv Paper Curator API, Gradio UI and Airflow
+version: 0.1.0

@@ -1,0 +1,67 @@
+# No authentication: the app's client does not support it. NetworkPolicy limits who can connect.
+apiVersion: v1
+kind: Service
+metadata:
+  name: opensearch
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: opensearch
+  ports:
+    - port: 9200
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: opensearch
+spec:
+  serviceName: opensearch
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opensearch
+  template:
+    metadata:
+      labels:
+        {{- include "data.labels" (dict "name" "opensearch") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      nodeSelector:
+        pool: {{ .Values.mainPool }}
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, runAsNonRoot: true, fsGroup: 1000 }
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: opensearch
+          image: {{ .Values.opensearch.image }}
+          env:
+            - name: discovery.type
+              value: single-node
+            - name: bootstrap.memory_lock
+              value: "false"
+            - name: DISABLE_SECURITY_PLUGIN
+              value: "true"
+            - name: DISABLE_INSTALL_DEMO_CONFIG
+              value: "true"
+            - name: OPENSEARCH_JAVA_OPTS
+              value: "-Xms{{ .Values.opensearch.heap }} -Xmx{{ .Values.opensearch.heap }}"
+          ports:
+            - containerPort: 9200
+          startupProbe:
+            httpGet: { path: /_cluster/health, port: 9200 }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /_cluster/health, port: 9200 }
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 9200 }
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.opensearch.resources | nindent 12 }}
+          securityContext:
+            {{- include "data.container" . | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/opensearch/data
+  volumeClaimTemplates:
+    {{- include "data.claim" (dict "root" . "size" .Values.opensearch.storage) | nindent 4 }}

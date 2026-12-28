@@ -1,0 +1,4 @@
+apiVersion: v2
+name: arxiv-data
+description: Stateful services for the arXiv Paper Curator (Postgres, Redis, OpenSearch, Ollama, backups)
+version: 0.1.0

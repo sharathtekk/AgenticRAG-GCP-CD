@@ -1,0 +1,45 @@
+# Run with: helm test app -n arxiv --logs
+apiVersion: v1
+kind: Pod
+metadata:
+  name: smoke-test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation
+  labels:
+    {{- include "app.labels" (dict "name" "smoke-test") | nindent 4 }}
+spec:
+  restartPolicy: Never
+  enableServiceLinks: false
+  automountServiceAccountToken: false
+  nodeSelector:
+    pool: {{ .Values.mainPool }}
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true }
+  containers:
+    - name: smoke-test
+      image: {{ include "app.image" (dict "root" . "name" "api") }}
+      command:
+        - python
+        - -c
+        - |
+          import json, sys, time, urllib.request
+
+          # Data services may still be starting after a node restart, so allow a few minutes
+          deadline = time.time() + 240
+          while True:
+              try:
+                  with urllib.request.urlopen("http://api:8000/api/v1/health", timeout=20) as response:
+                      health = json.load(response)
+              except Exception as error:
+                  health = {"status": "unreachable", "error": str(error)}
+              if health["status"] == "ok" or time.time() > deadline:
+                  break
+              time.sleep(5)
+          print(json.dumps(health, indent=2))
+          sys.exit(health["status"] != "ok")
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+        limits: { memory: 128Mi }
+      securityContext:
+        readOnlyRootFilesystem: true
+        {{- include "app.container" . | nindent 8 }}

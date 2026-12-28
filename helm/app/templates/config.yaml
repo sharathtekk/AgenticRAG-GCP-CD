@@ -1,0 +1,80 @@
+# Names use the prefixes from src/config.py in the CI repository
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  ENVIRONMENT: production
+  DEBUG: "false"
+  OPENSEARCH__HOST: http://opensearch:9200
+  REDIS__HOST: redis
+  OLLAMA_HOST: http://ollama:11434
+  OLLAMA_MODEL: {{ first .Values.models | quote }}
+  ARXIV__MAX_RESULTS: {{ .Values.arxiv.maxResults | quote }}
+  ARXIV__SEARCH_CATEGORY: {{ .Values.arxiv.category | quote }}
+  ARXIV__PDF_CACHE_DIR: /tmp/arxiv_pdfs
+  LANGFUSE__ENABLED: {{ .Values.langfuse.enabled | quote }}
+  LANGFUSE__HOST: {{ .Values.langfuse.host | quote }}
+  # Off on purpose: the bot answers anyone who finds it, which bypasses Google sign-in
+  TELEGRAM__ENABLED: "false"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: app
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: {{ .Values.secretStore }}
+  target:
+    name: app
+    template:
+      data:
+        POSTGRES_DATABASE_URL: "postgresql+psycopg2://rag_user:{{ `{{ .postgres }}` }}@postgres:5432/rag_db"
+        REDIS__PASSWORD: "{{ `{{ .redis }}` }}"
+        JINA_API_KEY: "{{ `{{ .jina }}` }}"
+        {{- if .Values.langfuse.enabled }}
+        LANGFUSE__PUBLIC_KEY: "{{ `{{ .langfusePublic }}` }}"
+        LANGFUSE__SECRET_KEY: "{{ `{{ .langfuseSecret }}` }}"
+        {{- end }}
+  data:
+    - secretKey: postgres
+      remoteRef: { key: postgres-rag-password }
+    - secretKey: redis
+      remoteRef: { key: redis-password }
+    - secretKey: jina
+      remoteRef: { key: jina-api-key }
+    {{- if .Values.langfuse.enabled }}
+    - secretKey: langfusePublic
+      remoteRef: { key: langfuse-public-key }
+    - secretKey: langfuseSecret
+      remoteRef: { key: langfuse-secret-key }
+    {{- end }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: airflow
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: {{ .Values.secretStore }}
+  target:
+    name: airflow
+    template:
+      data:
+        AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "postgresql+psycopg2://airflow:{{ `{{ .postgres }}` }}@postgres:5432/airflow"
+        AIRFLOW__CORE__FERNET_KEY: "{{ `{{ .fernet }}` }}"
+        AIRFLOW__WEBSERVER__SECRET_KEY: "{{ `{{ .webserver }}` }}"
+        ADMIN_PASSWORD: "{{ `{{ .admin }}` }}"
+  data:
+    - secretKey: postgres
+      remoteRef: { key: postgres-airflow-password }
+    - secretKey: fernet
+      remoteRef: { key: airflow-fernet-key }
+    - secretKey: webserver
+      remoteRef: { key: airflow-webserver-secret-key }
+    - secretKey: admin
+      remoteRef: { key: airflow-admin-password }
