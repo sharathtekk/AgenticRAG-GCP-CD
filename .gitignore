@@ -10,3 +10,6 @@ backend.hcl
 # Local secrets and database dumps
 .env
 *.dump
+
+# Python cache from docs/story-tests
+__pycache__/

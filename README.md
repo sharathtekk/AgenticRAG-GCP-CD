@@ -21,7 +21,10 @@ value in `helm/app/templates/config.yaml` here. Release the chart first when the
 | Path | Purpose |
 |---|---|
 | [terraform/](terraform/README.md) | Network, GKE, registry, buckets, IAM, certificate, budget, cluster add-ons |
+| [scripts/cluster.sh](scripts/cluster.sh) | Pause, delete or restart the cluster to control cost |
 | [scripts/seed-secrets.sh](scripts/seed-secrets.sh) | Fills Secret Manager without values reaching Git or Terraform state |
+| [tests/](tests/cluster_script_test.sh) | Safety checks for `cluster.sh`, using fake cloud commands: `bash tests/cluster_script_test.sh` |
+| [docs/](docs/implementation-plan.md) | Implementation plan, [stories](docs/stories.md) and tests for stories not built yet |
 | [helm/](helm/README.md) | `data` chart (databases, Ollama, backups) and `app` chart (API, UI, Airflow, public access) |
 
 Start with the Terraform guide, then the Helm guide. **Applying Terraform starts billing.**

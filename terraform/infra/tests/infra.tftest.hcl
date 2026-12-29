@@ -19,6 +19,11 @@ mock_provider "google" {
 variables {
   project_id  = "demo"
   admin_cidrs = ["203.0.113.7/32"]
+  # Override a local terraform.tfvars, which terraform test also loads
+  billing_account    = ""
+  domain             = ""
+  harness_account_id = ""
+  running            = true
 }
 
 run "minimal" {
