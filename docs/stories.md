@@ -363,11 +363,12 @@ All stories here change the `arxiv-paper-curator` repository.
 1. A merge to `main` produces both images, tagged with the commit.
 2. A failed check produces no image.
 3. A pull request never pushes an image.
+4. The pipeline reads the Google project ID from a Harness secret. The ID is not written in the repository.
 
 **Check:** merge a small change, then find its commit among the tags:
 
 ```bash
-gcloud artifacts docker images list us-central1-docker.pkg.dev/ragongcp-519119/arxiv --include-tags
+gcloud artifacts docker images list "us-central1-docker.pkg.dev/$(gcloud config get project)/arxiv" --include-tags
 ```
 
 ---

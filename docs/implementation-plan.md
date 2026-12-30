@@ -21,7 +21,7 @@ Status as of 2026-12-29. Epics contain stories, which are written out with accep
 
 | # | Prerequisite | Needed for | State |
 |---|---|---|---|
-| P1 | GCP project `ragongcp-519119` with billing, Owner role | Everything | Ready |
+| P1 | GCP project with billing, Owner role. Its ID is only in the git-ignored `terraform.tfvars` | Everything | Ready |
 | P2 | `gcloud`, `kubectl`, `helm`, Docker Desktop, Git Bash, `uv` | Everything | Ready |
 | P3 | Norton: gcloud trusts its certificate; cluster address excluded from HTTPS scanning | All cluster work | Ready. Redo the exclusion after each `down` |
 | P4 | Home IP listed in `admin_cidrs` | All cluster work | Ready. Update when the IP changes |
