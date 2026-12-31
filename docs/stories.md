@@ -391,7 +391,7 @@ gcloud artifacts docker images list "us-central1-docker.pkg.dev/$(gcloud config 
 
 ## 5.2 Deploy the app with approval, test and rollback
 
-**Owner:** Claude | **Size:** M | **Cluster:** Yes | **Depends on:** 2.5, 4.5, 5.1 | **Blocks:** 5.3, 5.4
+**Owner:** Claude | **Size:** M | **Cluster:** Yes | **Depends on:** 2.5, 4.5, 5.1, 5.5 | **Blocks:** 5.3, 5.4
 
 **Description:** As the project owner, I want a merged change released after one approval, so that releases are repeatable and safe.
 
@@ -434,6 +434,32 @@ kubectl -n arxiv get deploy api -o jsonpath='{.spec.template.spec.containers[0].
 4. No stored data changes.
 
 **Check:** deploy both kinds of broken image, then run `helm history app -n arxiv` and the smoke test.
+
+## 5.5 Set up the Harness account and configure it for deployment
+
+**Owner:** You, guided; Claude writes the files | **Size:** M | **Cluster:** Yes, for the delegate and cluster connection | **Depends on:** 4.1, 4.2, 5.1 | **Blocks:** 5.2
+
+**Description:** As the project owner, I want my Harness account to know about the image registry, the cluster and the app's charts, so that a deployment pipeline has everything it needs.
+
+**Tasks**
+1. In the account from 4.1, create one project for this app, and note the account ID and hostname.
+2. Set `harness_account_id` (and `harness_host`, if not `app.harness.io`) in `terraform.tfvars`, then apply `infra`.
+3. Create a delegate token in Harness and store it in the `harness-delegate-token` secret with `scripts/seed-secrets.sh`. Install the delegate (5.1).
+4. Add the connectors:
+   - GitHub, for both repositories (from 4.1).
+   - Google Cloud using OIDC, with the values from `terraform output harness_gcp_connector` (4.2).
+   - Kubernetes cluster, connecting through the delegate.
+5. Add the Google project ID as a Harness secret.
+6. Define the service (the `helm/app` chart and both images), the environment and the infrastructure (namespace `arxiv`).
+
+**Acceptance criteria**
+1. The connection test succeeds for every connector.
+2. No Google key or cluster password is stored in Harness.
+3. The service lists the images in the registry by commit tag.
+4. Harness definitions that can be stored in Git are in this repository, with no project ID or token in them.
+5. The setup steps are written down, so the account can be configured again on a new project.
+
+**Check:** in Harness, run the connection tests and select an image tag for the service.
 
 ---
 
@@ -562,3 +588,23 @@ kubectl -n arxiv run probe --rm -i --restart=Never --image=busybox -- nc -zv -w 
 5. `cluster.sh down` also removes the load balancer.
 
 **Tests:** `cd/helm_test.sh` checks that public access cannot be turned on without sign-in. When criterion 5 is implemented, replace the "down stops while a public load balancer exists" check in `tests/cluster_script_test.sh`. The live check is step 5 of "Make it public" in `helm/README.md`.
+
+## B.3 Skip large PDFs during paper loading
+
+**Owner:** Claude | **Size:** M | **Cluster:** No | **Depends on:** nothing | **Blocks:** nothing
+
+**Description:** As the project owner, I want PDFs over 5 MB skipped before they are downloaded, so that paper loading does not spend time on them or report them as errors. Today the size and page limits (20 MB, 30 pages) are checked only after the download, and a paper over either one is reported as `Docling parsing returned no result`, as happened with `2612.47326v1.pdf`. The page count is not known before downloading, so size is used for that decision.
+
+This story changes the `arxiv-paper-curator` repository.
+
+**Acceptance criteria**
+1. A PDF whose reported size (`Content-Length`) is over 5 MB is not downloaded.
+2. When no size is reported, the download stops once it passes 5 MB, and the partial file is removed.
+3. A PDF of 5 MB or less but over 30 pages is not parsed, and the downloaded file is deleted.
+4. An already cached PDF over 5 MB is not parsed.
+5. A skipped paper is logged with the reason and is not counted as a download failure, parse failure or error.
+6. A skipped paper is still saved with its title, authors and abstract.
+7. A skipped paper does not stop the others.
+8. The size limit is one setting, `PDF_PARSER__MAX_FILE_SIZE_MB`, with a default of 5 in the config and `.env.example`.
+
+**Tests:** written with the implementation, in `arxiv-paper-curator/tests/unit`. The existing test that expects `Docling parsing returned no result` changes with it.

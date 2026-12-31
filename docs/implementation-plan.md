@@ -140,11 +140,13 @@ Tasks and acceptance:
 | ID | Story | Owner | Depends on | Cluster | Size |
 |---|---|---|---|---|---|
 | 5.1 | Install the Harness delegate | Claude; you store the token | 4.1, 2.3 | Yes | S |
-| 5.2 | Deploy the app with approval, smoke test and rollback | Claude | 5.1, 4.5, 2.5 | Yes | M |
+| 5.5 | Set up the Harness account and configure it for deployment (done before 5.2) | You, guided | 4.1, 4.2, 5.1 | Yes | M |
+| 5.2 | Deploy the app with approval, smoke test and rollback | Claude | 5.5, 4.5, 2.5 | Yes | M |
 | 5.3 | Separate, manually started pipeline for the databases | Claude | 5.2, 2.6 | Yes | S |
 | 5.4 | Prove rollback | Claude | 5.2 | Yes | S |
 
 - **5.1** Add the token to Secret Manager, set the account ID in `platform`, and make `cluster.sh` pass it so `up` does not remove the delegate. *Done when* Harness shows the delegate as connected.
+- **5.5** Project, connectors (GitHub, Google Cloud by OIDC, cluster through the delegate), service and environment. *Done when* every connection test passes and no Google key is stored in Harness.
 - **5.2** *Done when* a merged change reaches the cluster after one approval.
 - **5.3** *Done when* a database chart change deploys with approval and no data loss.
 - **5.4** Deploy a broken image. *Done when* the previous version is restored automatically.
@@ -181,6 +183,7 @@ Agreed but not scheduled. Each is ready to split into tasks when you bring it fo
 |---|---|---|---|---|---|
 | B.1 | Create embeddings in the cluster with Ollama, so no outside account is needed | Claude | 3.1, 3.2 | Yes, to test | L |
 | B.2 | Make the app public behind Google sign-in | Claude and you | Epics 2 and 3, P8, P9 | Yes | L |
+| B.3 | Skip large PDFs during paper loading, so they are not downloaded or reported as errors | Claude | Nothing | No | M |
 
 **B.1 tasks**
 1. Choose an embedding model. One with 1024 dimensions keeps the current index mapping; any other size needs a mapping change.
@@ -198,6 +201,14 @@ Agreed but not scheduled. Each is ready to split into tasks when you bring it fo
 5. Teach `cluster.sh down` to remove the load balancer. For now it stops with instructions.
 
 *Done when* invited people can use the app and nobody else can.
+
+**B.3 tasks**
+1. Check the reported size before downloading, and stop a download that passes 5 MB when no size is reported.
+2. Return "skipped" as its own result through the parser and the loading pipeline, so it is not counted as a failure.
+3. Apply the size limit to cached files too, and delete downloaded files that are over the page limit.
+4. Lower the default `PDF_PARSER__MAX_FILE_SIZE_MB` to 5 and add tests.
+
+*Done when* an oversized paper is saved with metadata only, the run reports no error for it, and the other papers load.
 
 ## 7. Risks
 
