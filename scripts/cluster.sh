@@ -207,7 +207,7 @@ images() {
 connect() {
   gc container clusters get-credentials arxiv --zone "$zone"
   local error ip
-  until error="$(k get --raw /version --request-timeout=15s 2>&1)"; do
+  until error="$(MSYS_NO_PATHCONV=1 k get --raw /version --request-timeout=15s 2>&1)"; do
     ip="$(gc container clusters describe arxiv --zone "$zone" --format='value(endpoint)')"
     echo "$error" | tail -1
     if [[ $error == *x509* ]]; then
