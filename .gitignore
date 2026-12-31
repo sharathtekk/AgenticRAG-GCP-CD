@@ -10,3 +10,15 @@ backend.hcl
 # Local secrets and database dumps
 .env
 *.dump
+
+# Python cache from docs/story-tests
+__pycache__/
+*.tfvars.bak
+*.bak
+
+# Keys, certificates and Google credential files
+*.pem
+*.key
+*-key.json
+*credentials*.json
+client_secret*.json

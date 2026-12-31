@@ -37,11 +37,22 @@ With a domain set, add the records from `terraform output dns_records` at your D
 
 ## Stop and start
 
+Run from the repository root in Git Bash, with Docker running:
+
 ```bash
-cd infra
-terraform apply -var running=false   # VMs stop; disks, load balancer and NAT still cost a little
-terraform apply                      # back up
+scripts/cluster.sh --status   # what exists and what is missing
+scripts/cluster.sh --setup    # create what is missing, without starting the VMs
+scripts/cluster.sh --up       # set up anything missing, start the VMs, install the app
+scripts/cluster.sh pause      # stop the VMs, keep all data
+scripts/cluster.sh --down     # delete the cluster, NAT and database disks
 ```
+
+On a new project, `--setup` and `--up` do the whole "First run" above. They need `terraform.tfvars`, a signed-in account
+(`scripts/switch-project.sh`), and the application repository next to this one (or `APP_DIR`).
+
+Both `pause` and `down` stop the main cost. After `pause`, disks and NAT still cost a little. `down` removes those too,
+but deletes the papers and search index, and the new cluster gets a new address. Secrets, images, PDFs and backups
+survive both. A plain `terraform apply` in `infra` also starts the VMs.
 
 If `kubectl` starts timing out, your public IP has probably changed. Update `admin_cidrs` and apply `infra`.
 
