@@ -45,6 +45,8 @@ All of them were run on 2026-12-29 against the current code. None needs the clus
 
 **Owner:** You | **Size:** S | **Cluster:** No | **Depends on:** nothing | **Blocks:** 2.4
 
+**Status:** Done for now (2026-12-31). The key works (`200`), but Jina still rate-limits it (`429`).
+
 **Description:** As the project owner, I need a Jina key with available balance, so that papers can be turned into searchable data. The stored key is valid but has no balance.
 
 **Acceptance criteria**
@@ -77,6 +79,8 @@ read -rsp "Key to test: " K; echo; printf 'header = "Authorization: Bearer %s"\n
 
 **Owner:** You run it; Claude checks | **Size:** S | **Cluster:** Yes | **Depends on:** 2.2 | **Blocks:** 2.4, 5.1
 
+**Status:** Done for now (2026-12-31). Starting from paused has not been tested. A fresh build did pass its smoke test.
+
 **Description:** As the project owner, I want one command that brings the paused system back with its data, so that I only pay while working.
 
 **Note:** the cluster was deleted with `down` on 2026-12-29, so the first `up` builds a new, empty one. For criterion 2, first restore the 2026-12-28 backup, or load papers again and expect different counts. For criterion 1, `pause` it and run `up` again.
@@ -98,6 +102,8 @@ kubectl exec -n arxiv postgres-0 -- psql -U postgres -d rag_db -Atc "select coun
 
 **Owner:** Claude | **Size:** S | **Cluster:** Yes | **Depends on:** 2.1, 2.3 | **Blocks:** 2.5, 2.6
 
+**Status:** Done for now (2026-12-31). Only 4 of the 12 papers with text are indexed (140 chunks); the other 8 hit the Jina rate limit.
+
 **Description:** As a researcher, I want the loaded papers to be searchable, so that questions can be answered from them. The index has 0 chunks today.
 
 **Acceptance criteria**
@@ -115,6 +121,8 @@ kubectl exec -n arxiv opensearch-0 -- curl -s -H 'content-type: application/json
 ## 2.5 Test every way of asking a question
 
 **Owner:** Claude | **Size:** M | **Cluster:** Yes | **Depends on:** 2.4 | **Blocks:** 3.7, 5.2, 6.1, 6.4
+
+**Status:** Done (2026-12-31). Every route works, but many answers were wrong; that is tracked in 3.10. See [the results](results/2.5.md).
 
 **Description:** As a researcher, I want correct answers with sources from every entry point, so that I can trust the pilot.
 
@@ -293,6 +301,28 @@ All stories here change the `arxiv-paper-curator` repository.
 4. The list is empty when the question is declined.
 
 **Tests:** `app/test_agentic_sources.py` runs the real agent with a fake model. Criteria 3 and 4 need further tests, written with the implementation.
+
+## 3.10 Improve answer quality
+
+**Owner:** Claude; you judge the result | **Size:** L | **Cluster:** Yes | **Depends on:** 2.5 | **Blocks:** nothing
+
+**Description:** As a researcher, I want answers that match the papers, so that I can rely on them without reading each paper. Testing for 2.5 found wrong answers, invented citations, cut-off prompts and no off-topic check on `/ask` and `/stream`. See [the results](results/2.5.md).
+
+**Acceptance criteria**
+1. The five questions from 2.5 are kept with the facts each answer must contain, taken from the papers.
+2. On each of `/ask`, `/stream`, `/ask-agentic` and Gradio, at least four of the five answers are correct.
+3. No answer cites a paper or ID that was not retrieved.
+4. No prompt is longer than the model's limit: Ollama logs no `truncating input prompt`.
+5. `/ask`, `/stream` and Gradio decline an off-topic question, as `/ask-agentic` does.
+6. The model and settings used, response times and any change in running cost are recorded.
+
+**Note:** no fix is chosen yet. Options include shorter context, a stricter prompt and a larger model. A larger model may need bigger VMs, so agree the cost first.
+
+**Check:** ask the questions again, compare with the expected facts, then count cut-off prompts (should print `0`).
+
+```bash
+kubectl -n arxiv logs ollama-0 --since=1h | grep -c 'truncating input prompt'
+```
 
 ---
 
@@ -521,6 +551,31 @@ kubectl -n arxiv get deploy api -o jsonpath='{.spec.template.spec.containers[0].
 
 ```bash
 kubectl -n arxiv run probe --rm -i --restart=Never --image=busybox -- nc -zv -w 5 postgres 5432
+```
+
+## 6.5 Open the Gradio app for testing with one command
+
+**Owner:** Claude | **Size:** S | **Cluster:** Yes | **Depends on:** nothing | **Blocks:** nothing
+
+**Status:** Done (2026-12-31), written after the implementation. On port 17861 the checks passed and Gradio returned `200`; a busy port was reported correctly. `-Install`, the missing-tool messages and fetching missing cluster credentials have not been tested.
+
+**Description:** As the project owner, I want one command that opens Gradio on my machine, so that I can test it without remembering the `kubectl` command.
+
+The script is `gradio-forward.ps1`, with `gradio-forward.cmd` to launch it and `gradio-forward.README.md` for prerequisites and options. These files are in the folder above this repository and are not part of it.
+
+**Acceptance criteria**
+1. Given the prerequisites are met, when the script runs, then Gradio answers at `http://localhost:7861` until Ctrl+C is pressed.
+2. Before forwarding, it checks the tools, the Google Cloud login, the cluster context, the `gradio` service and the local port, and stops with a message saying what failed.
+3. Missing tools are installed only when `-Install` is given.
+4. `-CheckOnly` runs the checks without forwarding.
+5. `-LocalPort` uses another port.
+6. Fetching missing cluster credentials leaves the current `kubectl` context unchanged.
+
+**Check:** in PowerShell, from the folder that holds the script:
+
+```powershell
+.\gradio-forward.cmd -CheckOnly
+.\gradio-forward.cmd              # then open http://localhost:7861
 ```
 
 ---
