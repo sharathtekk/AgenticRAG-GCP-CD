@@ -12,7 +12,8 @@ models: ["llama3.2:1b"]
 
 langfuse:
   enabled: true # needs the langfuse-* secrets
-  host: https://cloud.langfuse.com # US accounts: https://us.cloud.langfuse.com
+  # Story 6.1: the Langfuse account is in the US region; keys are rejected by the EU address.
+  host: https://us.cloud.langfuse.com # EU accounts: https://cloud.langfuse.com
 
 arxiv:
   maxResults: 15 # papers per daily run
