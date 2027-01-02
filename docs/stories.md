@@ -497,16 +497,36 @@ kubectl -n arxiv get deploy api -o jsonpath='{.spec.template.spec.containers[0].
 
 ## 6.1 Turn on Langfuse tracing
 
-**Owner:** You confirm; Claude implements | **Size:** S | **Cluster:** Yes | **Depends on:** 2.5 | **Blocks:** nothing
+**Owner:** You confirm; Claude implements | **Size:** M | **Cluster:** Only for the release and live checks | **Depends on:** 2.5 | **Blocks:** nothing
 
-**Description:** As a developer, I want to see each step of an answer, so that I can find slow or poor results. Questions and prompts will leave Google Cloud.
+**Status:** In progress (2027-01-01). Approved. Code fixes and tests are committed, not yet pushed; all 14 new tests pass. Not released, and no trace has been checked in Langfuse Cloud.
+
+**Description:** As a developer, I want to see each step of an answer, so that I can find slow or poor results. Questions, prompts, answers and retrieved text will leave Google Cloud.
+
+**Found by reading the code** (no live trace was run), so turning tracing on is not enough:
+- `/ask` and `/stream` record nothing: the tracer calls `span()`, which the installed library (3.9.0) does not have.
+- The agent's steps call `create_span` and `end_span`, which the tracer does not have, so their details are lost.
+- Feedback fails: the library has `create_score`, not `score()`.
+- `compose.yml` and local settings use `LANGFUSE_...`, but the app reads `LANGFUSE__...`, so local tracing is silently off.
+
+This story changes the `arxiv-paper-curator` repository, and the cluster scripts if needed.
+
+**Before starting, you confirm**
+- You agree to the data above being sent to Langfuse Cloud (agreed 2027-01-01).
+- The account is US (confirmed 2027-01-01), and the chart points to it.
+- The keys in Secret Manager come from that cloud account (checked 2027-01-01: the US API returned 200). Keys made in a local Langfuse do not work there.
 
 **Acceptance criteria**
-1. You have agreed to questions being sent to Langfuse Cloud, and confirmed whether the account is EU or US.
-2. A test question appears as a trace with its steps.
-3. Answers still work when Langfuse is unreachable.
+1. A question to `/ask` and to `/stream` each appears as one trace showing embedding, search, prompt and model answer. A cached answer raises no error.
+2. A question to `/ask-agentic` appears as one trace showing each agent step and model call.
+3. Sending feedback for a trace adds a score to it.
+4. With the `LANGFUSE__...` names set, local tracing finds its keys. `compose.yml` uses the same names for the app.
+5. With Langfuse unreachable, all three endpoints still answer, and each takes no more than 2 seconds longer than with tracing off.
+6. With tracing off or keys missing, answers work and no tracing errors are logged.
+7. Tracing can be turned on in an existing install, and the command is documented.
+8. Gradio questions appear as traces, through the endpoint it calls.
 
-**Tests:** `cd/helm_test.sh` checks that keys are passed only when tracing is on. The trace itself is checked in Langfuse.
+**Tests:** written with the implementation, in `arxiv-paper-curator/tests/unit`. They check the tracer against the real library's methods, so that a missing method fails. The existing tracer test passes today despite the defects. `cd/helm_test.sh` checks that keys are passed only when tracing is on. The traces themselves are checked in Langfuse.
 
 ## 6.2 Send alerts for failures
 

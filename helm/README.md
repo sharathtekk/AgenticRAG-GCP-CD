@@ -42,6 +42,25 @@ helm test app -n arxiv --logs     # passes when Postgres, OpenSearch and Ollama 
 
 On Helm 3, `--rollback-on-failure` is called `--atomic`.
 
+## Turn on tracing in an existing install
+
+Questions, prompts, answers and retrieved text are sent to Langfuse Cloud. First store both keys with
+`scripts/seed-secrets.sh`, using keys from your cloud account (to replace a stored key, see the top of that script). The images must include the tracing fixes (story 6.1).
+
+```bash
+# US accounts use https://us.cloud.langfuse.com, EU accounts https://cloud.langfuse.com
+helm upgrade app helm/app -n arxiv --reuse-values --wait \
+  --set langfuse.enabled=true --set langfuse.host=https://us.cloud.langfuse.com
+
+# Once the secret holds the Langfuse keys, restart the API so that it reads them
+kubectl -n arxiv get secret app -o jsonpath='{.data.LANGFUSE__PUBLIC_KEY}' | wc -c   # more than 0
+kubectl -n arxiv rollout restart deploy/api
+kubectl -n arxiv logs deploy/api | grep -i langfuse   # "tracing initialized"
+```
+
+`cluster.sh up` only uses `LANGFUSE=true` for a new install. To turn tracing off again, upgrade with
+`--set langfuse.enabled=false`.
+
 ## Open it privately
 
 ```bash
