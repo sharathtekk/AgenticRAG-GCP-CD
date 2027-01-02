@@ -42,6 +42,7 @@ helm test app -n arxiv --logs     # passes when Postgres, OpenSearch and Ollama 
 
 On Helm 3, `--rollback-on-failure` is called `--atomic`.
 
+<!-- Story 6.1: added. cluster.sh only turns tracing on for a new install. -->
 ## Turn on tracing in an existing install
 
 Questions, prompts, answers and retrieved text are sent to Langfuse Cloud. First store both keys with

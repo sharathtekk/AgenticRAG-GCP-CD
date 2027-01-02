@@ -1,3 +1,4 @@
+<!-- Story 6.5: added to document the prerequisites and options of gradio-forward.ps1. -->
 # gradio-forward
 
 Forwards `svc/gradio` (namespace `arxiv`, GKE cluster `arxiv`) to http://localhost:7861.

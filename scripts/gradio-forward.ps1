@@ -1,6 +1,8 @@
 <#
 .SYNOPSIS
     Port-forward the Gradio service on GKE to localhost for testing.
+.NOTES
+    Story 6.5: added to open Gradio with one command, after checking tools, login, cluster and port.
 .EXAMPLE
     .\gradio-forward.ps1
 .EXAMPLE

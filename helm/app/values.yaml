@@ -12,6 +12,7 @@ models: ["llama3.2:1b"]
 
 langfuse:
   enabled: true # needs the langfuse-* secrets
+  # Story 6.1: the Langfuse account is in the US region; keys are rejected by the EU address.
   host: https://us.cloud.langfuse.com # EU accounts: https://cloud.langfuse.com
 
 arxiv:
