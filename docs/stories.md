@@ -499,7 +499,7 @@ kubectl -n arxiv get deploy api -o jsonpath='{.spec.template.spec.containers[0].
 
 **Owner:** You confirm; Claude implements | **Size:** M | **Cluster:** Only for the release and live checks | **Depends on:** 2.5 | **Blocks:** nothing
 
-**Status:** In progress (2027-01-01). Approved. Code fixes and tests are committed, not yet pushed; all 14 new tests pass. Not released, and no trace has been checked in Langfuse Cloud.
+**Status:** In progress (2027-01-01). Approved. Code fixes and tests are committed; all 14 new tests pass. Deployed as `d53c427` with tracing on. `/ask`, `/stream`, `/ask-agentic` and feedback returned `200`. Not yet checked: the traces and score in Langfuse Cloud, and Gradio.
 
 **Description:** As a developer, I want to see each step of an answer, so that I can find slow or poor results. Questions, prompts, answers and retrieved text will leave Google Cloud.
 
