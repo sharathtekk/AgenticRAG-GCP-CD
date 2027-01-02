@@ -577,11 +577,11 @@ kubectl -n arxiv run probe --rm -i --restart=Never --image=busybox -- nc -zv -w 
 
 **Owner:** Claude | **Size:** S | **Cluster:** Yes | **Depends on:** nothing | **Blocks:** nothing
 
-**Status:** Done (2026-12-31), written after the implementation. On port 17861 the checks passed and Gradio returned `200`; a busy port was reported correctly. `-Install`, the missing-tool messages and fetching missing cluster credentials have not been tested.
+**Status:** Done (2026-12-31); this story was written after the first version. From `scripts`, on port 17861, the checks passed and Gradio returned `200`; a missing project stopped the script. A busy port was reported correctly before the move. `-Install`, the missing-tool messages and fetching missing cluster credentials have not been tested.
 
 **Description:** As the project owner, I want one command that opens Gradio on my machine, so that I can test it without remembering the `kubectl` command.
 
-The script is `gradio-forward.ps1`, with `gradio-forward.cmd` to launch it and `gradio-forward.README.md` for prerequisites and options. These files are in the folder above this repository and are not part of it.
+The script is `scripts/gradio-forward.ps1`, with `scripts/gradio-forward.cmd` to launch it and `scripts/gradio-forward.README.md` for prerequisites and options.
 
 **Acceptance criteria**
 1. Given the prerequisites are met, when the script runs, then Gradio answers at `http://localhost:7861` until Ctrl+C is pressed.
@@ -590,12 +590,14 @@ The script is `gradio-forward.ps1`, with `gradio-forward.cmd` to launch it and `
 4. `-CheckOnly` runs the checks without forwarding.
 5. `-LocalPort` uses another port.
 6. Fetching missing cluster credentials leaves the current `kubectl` context unchanged.
+7. No project ID is written in the script or its README. The script uses `-Project`, or else the current `gcloud` project.
+8. The script shows which project it uses, and stops if none is set.
 
-**Check:** in PowerShell, from the folder that holds the script:
+**Check:** in PowerShell, from the repository folder:
 
 ```powershell
-.\gradio-forward.cmd -CheckOnly
-.\gradio-forward.cmd              # then open http://localhost:7861
+.\scripts\gradio-forward.cmd -CheckOnly
+.\scripts\gradio-forward.cmd              # then open http://localhost:7861
 ```
 
 ---
